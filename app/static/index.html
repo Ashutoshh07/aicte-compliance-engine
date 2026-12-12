@@ -1,0 +1,238 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AICTE Regulatory Compliance & Audit Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <div class="max-w-5xl mx-auto px-4 py-8">
+    <!-- Header & Live Metrics -->
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between border-b border-slate-800 pb-6 mb-8 gap-4">
+      <div>
+        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">SIH26261 • Hybrid RAG + ML Gatekeeper</span>
+        <h1 class="text-2xl font-bold text-white mt-1">AICTE Compliance & Audit Engine</h1>
+        <p class="text-sm text-slate-400">Automated verification against AICTE Approval Process Handbook (2024–2027)</p>
+      </div>
+      <div class="grid grid-cols-3 gap-3 bg-slate-900 border border-slate-800 rounded-xl p-3 text-center text-xs">
+        <div><div class="text-slate-400">Total Audits</div><div id="mTotal" class="text-base font-bold text-white">-</div></div>
+        <div><div class="text-slate-400">Cache Hit Rate</div><div id="mCache" class="text-base font-bold text-emerald-400">-</div></div>
+        <div><div class="text-slate-400">Avg Latency</div><div id="mLat" class="text-base font-bold text-sky-400">-</div></div>
+      </div>
+    </div>
+
+    <!-- Mode Tabs -->
+    <div class="flex gap-2 mb-6">
+      <button id="tabText" onclick="switchTab('text')" class="px-4 py-2 rounded-lg text-sm font-medium bg-emerald-600 text-white">Quick Parameter Audit</button>
+      <button id="tabPdf" onclick="switchTab('pdf')" class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-800 text-slate-300 hover:bg-slate-700">Async PDF Document Audit</button>
+    </div>
+
+    <!-- Form Card -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 mb-8">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Institution Name</label>
+          <input id="instName" type="text" value="Vellore Engineering Academy" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Programme / Type</label>
+          <input id="instType" type="text" value="Engineering and Technology" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Location Category</label>
+          <select id="locCat" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+            <option value="Urban" selected>Urban</option>
+            <option value="Metro">Metro</option>
+            <option value="Rural">Rural</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Text Audit Panel -->
+      <div id="panelText">
+        <label class="block text-xs text-slate-400 mb-1">Submission Parameters (Land, Built-up Area, Intake, Faculty)</label>
+        <textarea id="subText" rows="3" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 mb-4">Establishing a new UG Engineering college with 240 intake, 3500 sqm built-up area including INA, ADA, AMA and 25% ACA, complying with local FSI norms.</textarea>
+        <button onclick="runTextAudit()" id="btnText" class="bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-sm px-5 py-2.5 rounded-lg transition">Run Compliance Audit</button>
+      </div>
+
+      <!-- PDF Upload Panel -->
+      <div id="panelPdf" class="hidden">
+        <label class="block text-xs text-slate-400 mb-1">Upload Institutional Disclosure / Building Certificate (PDF)</label>
+        <input id="pdfFile" type="file" accept=".pdf" class="block w-full text-sm text-slate-300 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-slate-800 file:text-emerald-400 hover:file:bg-slate-700 mb-4" />
+        <button onclick="runPdfAudit()" id="btnPdf" class="bg-sky-600 hover:bg-sky-500 text-white font-medium text-sm px-5 py-2.5 rounded-lg transition">Queue Background PDF Audit</button>
+        <span id="jobStatus" class="ml-3 text-xs text-slate-400"></span>
+      </div>
+    </div>
+
+    <!-- Results Card -->
+    <div id="resultCard" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <div class="flex items-center gap-3">
+          <span id="statusBadge" class="px-3 py-1 rounded-full text-xs font-bold uppercase"></span>
+          <span id="gateBadge" class="px-2.5 py-1 rounded-md text-xs bg-slate-800 text-slate-300"></span>
+        </div>
+        <div class="flex items-center gap-3 text-xs">
+          <span id="cacheBadge" class="px-2.5 py-1 rounded-md font-medium"></span>
+          <span id="latBadge" class="text-slate-400"></span>
+        </div>
+      </div>
+
+      <div>
+        <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider mb-1">Audit Summary</h2>
+        <p id="verdictSummary" class="text-sm text-slate-200 leading-relaxed"></p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+          <h3 class="text-xs font-semibold text-rose-400 uppercase tracking-wider mb-2">Identified Deficiencies</h3>
+          <ul id="defList" class="list-disc list-inside text-sm text-slate-300 space-y-1"></ul>
+        </div>
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
+          <h3 class="text-xs font-semibold text-emerald-400 uppercase tracking-wider mb-2">Remediation & Recommendations</h3>
+          <ul id="recList" class="list-disc list-inside text-sm text-slate-300 space-y-1"></ul>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="text-xs font-semibold text-sky-400 uppercase tracking-wider mb-3">AICTE Handbook Citations (Hybrid RRF Retrieval)</h3>
+        <div id="citList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function loadMetrics() {
+      try {
+        const res = await fetch('/metrics');
+        const d = await res.json();
+        document.getElementById('mTotal').textContent = d.total_audits;
+        document.getElementById('mCache').textContent = d.cache_hit_rate + '%';
+        document.getElementById('mLat').textContent = Math.round(d.avg_latency_ms) + ' ms';
+      } catch (_) {}
+    }
+
+    function switchTab(mode) {
+      const isText = mode === 'text';
+      document.getElementById('panelText').classList.toggle('hidden', !isText);
+      document.getElementById('panelPdf').classList.toggle('hidden', isText);
+      document.getElementById('tabText').className = isText
+        ? 'px-4 py-2 rounded-lg text-sm font-medium bg-emerald-600 text-white'
+        : 'px-4 py-2 rounded-lg text-sm font-medium bg-slate-800 text-slate-300 hover:bg-slate-700';
+      document.getElementById('tabPdf').className = !isText
+        ? 'px-4 py-2 rounded-lg text-sm font-medium bg-sky-600 text-white'
+        : 'px-4 py-2 rounded-lg text-sm font-medium bg-slate-800 text-slate-300 hover:bg-slate-700';
+    }
+
+    function renderVerdict(data) {
+      const v = data.verdict;
+      document.getElementById('resultCard').classList.remove('hidden');
+
+      const badge = document.getElementById('statusBadge');
+      badge.textContent = v.status;
+      badge.className = 'px-3 py-1 rounded-full text-xs font-bold uppercase ' + (
+        v.status === 'COMPLIANT' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' :
+        v.status === 'DEFICIENT' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40' :
+        'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+      );
+
+      document.getElementById('gateBadge').textContent =
+        `ML Gatekeeper: ${data.gatekeeper_label} (${Math.round(data.gatekeeper_confidence * 100)}%)`;
+
+      const cb = document.getElementById('cacheBadge');
+      if (data.cache_hit !== undefined) {
+        cb.textContent = data.cache_hit ? 'REDIS CACHE HIT' : 'LIVE RAG + LLM';
+        cb.className = data.cache_hit
+          ? 'px-2.5 py-1 rounded-md font-medium bg-emerald-950 text-emerald-400 border border-emerald-800'
+          : 'px-2.5 py-1 rounded-md font-medium bg-sky-950 text-sky-400 border border-sky-800';
+      } else {
+        cb.textContent = 'ARQ ASYNC WORKER';
+        cb.className = 'px-2.5 py-1 rounded-md font-medium bg-purple-950 text-purple-300 border border-purple-800';
+      }
+
+      document.getElementById('latBadge').textContent =
+        data.latency_ms ? `${data.latency_ms} ms` : `Confidence: ${Math.round(v.confidence_score * 100)}%`;
+      document.getElementById('verdictSummary').textContent = v.summary;
+
+      const defList = document.getElementById('defList');
+      defList.innerHTML = (v.deficiencies.length ? v.deficiencies : ['None reported']).map(x => `<li>${x}</li>`).join('');
+
+      const recList = document.getElementById('recList');
+      recList.innerHTML = (v.recommendations.length ? v.recommendations : ['No immediate actions required']).map(x => `<li>${x}</li>`).join('');
+
+      const citList = document.getElementById('citList');
+      citList.innerHTML = (v.citations || []).map(c => `
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <div class="flex items-center justify-between text-xs text-sky-400 font-semibold mb-1">
+            <span>${c.section_hint}</span>
+            <span class="bg-sky-950 px-2 py-0.5 rounded">Page ${c.page_number}</span>
+          </div>
+          <p class="text-xs text-slate-400 leading-relaxed">${c.rule_summary}</p>
+        </div>
+      `).join('') || '<p class="text-xs text-slate-500">No clauses cited.</p>';
+
+      loadMetrics();
+    }
+
+    async function runTextAudit() {
+      const btn = document.getElementById('btnText');
+      btn.disabled = true;
+      btn.textContent = 'Auditing...';
+      try {
+        const res = await fetch('/audit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            institution_name: document.getElementById('instName').value,
+            institution_type: document.getElementById('instType').value,
+            location_category: document.getElementById('locCat').value,
+            submission_text: document.getElementById('subText').value
+          })
+        });
+        const data = await res.json();
+        renderVerdict(data);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Run Compliance Audit';
+      }
+    }
+
+    async function runPdfAudit() {
+      const fileInput = document.getElementById('pdfFile');
+      if (!fileInput.files.length) return alert('Select a PDF file first.');
+      const btn = document.getElementById('btnPdf');
+      const statusEl = document.getElementById('jobStatus');
+      btn.disabled = true;
+      statusEl.textContent = 'Uploading PDF to Redis queue...';
+
+      const form = new FormData();
+      form.append('institution_name', document.getElementById('instName').value);
+      form.append('institution_type', document.getElementById('instType').value);
+      form.append('location_category', document.getElementById('locCat').value);
+      form.append('file', fileInput.files[0]);
+
+      const upRes = await fetch('/applications/upload-pdf', { method: 'POST', body: form });
+      const { job_id } = await upRes.json();
+      statusEl.textContent = `Job ${job_id.slice(0, 8)} queued — polling worker...`;
+
+      const timer = setInterval(async () => {
+        const pollRes = await fetch(`/applications/jobs/${job_id}`);
+        const jobData = await pollRes.json();
+        statusEl.textContent = `Queue status: ${jobData.queue_status}`;
+        if (jobData.queue_status === 'complete' && jobData.result) {
+          clearInterval(timer);
+          btn.disabled = false;
+          if (jobData.result.status === 'FAILED') {
+            statusEl.textContent = jobData.result.reason;
+          } else {
+            statusEl.textContent = 'Audit complete!';
+            renderVerdict(jobData.result);
+          }
+        }
+      }, 1500);
+    }
+
+    loadMetrics();
+  </script>
+</body>
+</html>

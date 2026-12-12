@@ -1,0 +1,4 @@
+﻿# Replace with your domain or DuckDNS subdomain on a cloud VM for automatic HTTPS
+:80 {
+    reverse_proxy api:8000
+}
