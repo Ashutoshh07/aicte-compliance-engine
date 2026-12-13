@@ -15,9 +15,19 @@ class ClauseCitation(BaseModel):
     rule_summary: str
 
 
+class ParameterCheck(BaseModel):
+    parameter: str = Field(..., description="e.g., Administrative Area (ADA), Built-up Area, FSI/Land Norms, Intake")
+    submitted_value: str
+    required_norm: str
+    status: Literal["PASS", "FAIL", "UNVERIFIED"]
+    clause_ref: str
+
+
 class ComplianceVerdict(BaseModel):
     status: Literal["COMPLIANT", "DEFICIENT", "NEEDS_CLARIFICATION"]
+    compliance_score: int = Field(..., ge=0, le=100, description="Overall compliance readiness score 0-100")
     summary: str
+    parameter_matrix: list[ParameterCheck]
     deficiencies: list[str]
     recommendations: list[str]
     citations: list[ClauseCitation]

@@ -1,7 +1,7 @@
 ﻿from google import genai
 from google.genai import types
 from app.core.config import settings
-from app.api.schemas import AuditRequest, ComplianceVerdict, ClauseCitation
+from app.api.schemas import AuditRequest, ComplianceVerdict, ClauseCitation, ParameterCheck
 
 MODEL_ID = "gemini-3.5-flash-lite"
 
@@ -18,9 +18,19 @@ def evaluate_compliance(req: AuditRequest, retrieved_chunks: list[dict]) -> Comp
         ]
         return ComplianceVerdict(
             status="NEEDS_CLARIFICATION",
-            summary="GEMINI_API_KEY is not set in .env; returning retrieved regulatory clauses without LLM synthesis.",
+            compliance_score=50,
+            summary="GEMINI_API_KEY is not configured; returning retrieved regulatory clauses.",
+            parameter_matrix=[
+                ParameterCheck(
+                    parameter="LLM Synthesis",
+                    submitted_value="Pending API Key",
+                    required_norm="Valid GEMINI_API_KEY",
+                    status="UNVERIFIED",
+                    clause_ref="System Config",
+                )
+            ],
             deficiencies=["LLM synthesis skipped because GEMINI_API_KEY is missing."],
-            recommendations=["Add a valid GEMINI_API_KEY to .env and restart the api container."],
+            recommendations=["Set GEMINI_API_KEY in .env and restart the api container."],
             citations=top_citations,
             confidence_score=0.5,
         )
@@ -33,9 +43,10 @@ def evaluate_compliance(req: AuditRequest, retrieved_chunks: list[dict]) -> Comp
     ]
     context_str = "\n\n---\n\n".join(context_blocks)
 
-    prompt = f"""You are an official AICTE Regulatory Compliance Auditor.
+    prompt = f"""You are a senior AICTE Regulatory Compliance Auditor.
 Evaluate the institution's submission strictly against the retrieved AICTE Approval Process Handbook excerpts below.
-Do not invent rules or numbers not supported by the excerpts. If critical figures needed to verify a rule are missing, mark status as NEEDS_CLARIFICATION.
+Populate `parameter_matrix` with every distinct compliance dimension mentioned or implied (e.g., Land/FSI, Built-up Area, Administrative Area ADA, Instructional Area INA, Intake, Faculty Ratio), comparing `submitted_value` vs `required_norm`.
+Calculate a realistic `compliance_score` (0 to 100). Never invent rules not supported by the excerpts.
 
 Institution Name: {req.institution_name}
 Institution Type: {req.institution_type}

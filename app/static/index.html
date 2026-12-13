@@ -6,42 +6,52 @@
   <title>AICTE Regulatory Compliance & Audit Engine</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
-  <div class="max-w-5xl mx-auto px-4 py-8">
-    <!-- Header & Live Metrics -->
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between border-b border-slate-800 pb-6 mb-8 gap-4">
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+  <div class="max-w-6xl mx-auto px-4 py-8">
+    <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between border-b border-slate-800 pb-6 mb-8 gap-4">
       <div>
-        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">SIH26261 • Hybrid RAG + ML Gatekeeper</span>
-        <h1 class="text-2xl font-bold text-white mt-1">AICTE Compliance & Audit Engine</h1>
-        <p class="text-sm text-slate-400">Automated verification against AICTE Approval Process Handbook (2024–2027)</p>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">Two-Stage Hybrid RAG + Cross-Encoder</span>
+          <span class="px-2 py-0.5 text-[11px] font-medium rounded bg-slate-800 text-slate-300">948 Indexed Clauses</span>
+        </div>
+        <h1 class="text-2xl md:text-3xl font-bold text-white mt-2 tracking-tight">AICTE Regulatory Compliance & Audit Engine</h1>
+        <p class="text-sm text-slate-400 mt-0.5">Automated institutional verification against the AICTE Approval Process Handbook (2024–2027)</p>
       </div>
-      <div class="grid grid-cols-3 gap-3 bg-slate-900 border border-slate-800 rounded-xl p-3 text-center text-xs">
-        <div><div class="text-slate-400">Total Audits</div><div id="mTotal" class="text-base font-bold text-white">-</div></div>
-        <div><div class="text-slate-400">Cache Hit Rate</div><div id="mCache" class="text-base font-bold text-emerald-400">-</div></div>
-        <div><div class="text-slate-400">Avg Latency</div><div id="mLat" class="text-base font-bold text-sky-400">-</div></div>
-      </div>
-    </div>
-
-    <!-- Mode Tabs -->
-    <div class="flex gap-2 mb-6">
-      <button id="tabText" onclick="switchTab('text')" class="px-4 py-2 rounded-lg text-sm font-medium bg-emerald-600 text-white">Quick Parameter Audit</button>
-      <button id="tabPdf" onclick="switchTab('pdf')" class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-800 text-slate-300 hover:bg-slate-700">Async PDF Document Audit</button>
-    </div>
-
-    <!-- Form Card -->
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 mb-8">
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+      <div class="grid grid-cols-3 gap-3 bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 text-center min-w-[290px]">
         <div>
-          <label class="block text-xs text-slate-400 mb-1">Institution Name</label>
-          <input id="instName" type="text" value="Vellore Engineering Academy" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          <div class="text-[11px] uppercase tracking-wider text-slate-400">Audits</div>
+          <div id="mTotal" class="text-lg font-bold text-white mt-0.5">-</div>
+        </div>
+        <div class="border-x border-slate-800">
+          <div class="text-[11px] uppercase tracking-wider text-slate-400">Cache Hit</div>
+          <div id="mCache" class="text-lg font-bold text-emerald-400 mt-0.5">-</div>
         </div>
         <div>
-          <label class="block text-xs text-slate-400 mb-1">Programme / Type</label>
-          <input id="instType" type="text" value="Engineering and Technology" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          <div class="text-[11px] uppercase tracking-wider text-slate-400">Avg Latency</div>
+          <div id="mLat" class="text-lg font-bold text-sky-400 mt-0.5">-</div>
+        </div>
+      </div>
+    </header>
+
+    <div class="flex flex-wrap gap-2 mb-6">
+      <button id="tabText" onclick="switchTab('text')" class="px-4 py-2 rounded-lg text-sm font-medium bg-emerald-600 text-white shadow-sm">1. Parameter Compliance Audit</button>
+      <button id="tabPdf" onclick="switchTab('pdf')" class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800">2. Async PDF Disclosure Audit</button>
+      <button id="tabSearch" onclick="switchTab('search')" class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800">3. Handbook Clause Explorer</button>
+    </div>
+
+    <div id="auditWorkspace" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 mb-8 shadow-xl">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1.5">Institution Name</label>
+          <input id="instName" type="text" value="Vellore Engineering Academy" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
         </div>
         <div>
-          <label class="block text-xs text-slate-400 mb-1">Location Category</label>
-          <select id="locCat" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+          <label class="block text-xs font-medium text-slate-400 mb-1.5">Programme / Category</label>
+          <input id="instType" type="text" value="Engineering and Technology" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1.5">Location Classification</label>
+          <select id="locCat" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
             <option value="Urban" selected>Urban</option>
             <option value="Metro">Metro</option>
             <option value="Rural">Rural</option>
@@ -49,59 +59,165 @@
         </div>
       </div>
 
-      <!-- Text Audit Panel -->
       <div id="panelText">
-        <label class="block text-xs text-slate-400 mb-1">Submission Parameters (Land, Built-up Area, Intake, Faculty)</label>
-        <textarea id="subText" rows="3" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500 mb-4">Establishing a new UG Engineering college with 240 intake, 3500 sqm built-up area including INA, ADA, AMA and 25% ACA, complying with local FSI norms.</textarea>
-        <button onclick="runTextAudit()" id="btnText" class="bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-sm px-5 py-2.5 rounded-lg transition">Run Compliance Audit</button>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+          <label class="text-xs font-medium text-slate-400">Submission Infrastructure & Academic Metrics</label>
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <span class="text-slate-500 self-center mr-1">Demo Presets:</span>
+            <button type="button" onclick="loadPreset('deficient')" class="px-2.5 py-1 rounded bg-rose-950/60 text-rose-300 border border-rose-800/60 hover:bg-rose-900/60">Deficient ADA Case</button>
+            <button type="button" onclick="loadPreset('compliant')" class="px-2.5 py-1 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-800/60 hover:bg-emerald-900/60">Compliant Case</button>
+            <button type="button" onclick="loadPreset('gatekeeper')" class="px-2.5 py-1 rounded bg-amber-950/60 text-amber-300 border border-amber-800/60 hover:bg-amber-900/60">ML Gatekeeper Reject</button>
+          </div>
+        </div>
+        <textarea id="subText" rows="3" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500 mb-4">Establishing a new UG Engineering college with 240 intake, 3500 sqm total built-up area including 500 sqm Administrative Area (ADA), Instructional Area (INA), Amenities Area (AMA) and 25% Access & Circulation Area (ACA), complying with local FSI norms.</textarea>
+        <button onclick="runTextAudit()" id="btnText" class="bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-sm px-5 py-2.5 rounded-lg transition shadow">Run Compliance Audit</button>
       </div>
 
-      <!-- PDF Upload Panel -->
       <div id="panelPdf" class="hidden">
-        <label class="block text-xs text-slate-400 mb-1">Upload Institutional Disclosure / Building Certificate (PDF)</label>
-        <input id="pdfFile" type="file" accept=".pdf" class="block w-full text-sm text-slate-300 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-slate-800 file:text-emerald-400 hover:file:bg-slate-700 mb-4" />
-        <button onclick="runPdfAudit()" id="btnPdf" class="bg-sky-600 hover:bg-sky-500 text-white font-medium text-sm px-5 py-2.5 rounded-lg transition">Queue Background PDF Audit</button>
-        <span id="jobStatus" class="ml-3 text-xs text-slate-400"></span>
+        <label class="block text-xs font-medium text-slate-400 mb-2">Upload Mandatory Disclosure / Building Certificate (PDF)</label>
+        <div class="border-2 border-dashed border-slate-700 rounded-xl p-6 text-center bg-slate-950/60 mb-4">
+          <input id="pdfFile" type="file" accept=".pdf" class="block mx-auto text-sm text-slate-300 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-sky-600 file:text-white hover:file:bg-sky-500 cursor-pointer" />
+          <p class="text-xs text-slate-500 mt-2">Dispatched asynchronously via Redis + ARQ background worker pool</p>
+        </div>
+        <div class="flex items-center gap-4">
+          <button onclick="runPdfAudit()" id="btnPdf" class="bg-sky-600 hover:bg-sky-500 text-white font-medium text-sm px-5 py-2.5 rounded-lg transition">Queue Background PDF Audit</button>
+          <span id="jobStatus" class="text-xs text-slate-400 font-mono"></span>
+        </div>
       </div>
     </div>
 
-    <!-- Results Card -->
-    <div id="resultCard" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
+    <div id="panelSearch" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 mb-8 shadow-xl">
+      <label class="block text-xs font-medium text-slate-400 mb-1.5">Query AICTE Handbook (Two-Stage Hybrid RRF + Cross-Encoder Re-Ranking)</label>
+      <div class="flex gap-3 mb-5">
+        <input id="searchQuery" type="text" value="minimum administrative area and built-up area norms for engineering" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3.5 py-2 text-sm text-white focus:outline-none focus:border-sky-500" />
+        <button onclick="runHandbookSearch()" id="btnSearch" class="bg-sky-600 hover:bg-sky-500 text-white font-medium text-sm px-5 py-2 rounded-lg">Search Clauses</button>
+      </div>
+      <div id="searchResults" class="space-y-3"></div>
+    </div>
+
+    <div id="resultCard" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6 mb-8 shadow-xl">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
-        <div class="flex items-center gap-3">
-          <span id="statusBadge" class="px-3 py-1 rounded-full text-xs font-bold uppercase"></span>
-          <span id="gateBadge" class="px-2.5 py-1 rounded-md text-xs bg-slate-800 text-slate-300"></span>
+        <div class="flex flex-wrap items-center gap-3">
+          <span id="statusBadge" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide"></span>
+          <span id="scoreBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-white border border-slate-700"></span>
+          <span id="gateBadge" class="px-2.5 py-1 rounded-md text-xs bg-slate-950 text-slate-300 border border-slate-800"></span>
         </div>
         <div class="flex items-center gap-3 text-xs">
           <span id="cacheBadge" class="px-2.5 py-1 rounded-md font-medium"></span>
-          <span id="latBadge" class="text-slate-400"></span>
+          <span id="latBadge" class="text-slate-400 font-mono"></span>
+          <button onclick="downloadReport()" class="px-3 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">Export JSON</button>
         </div>
       </div>
 
       <div>
-        <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider mb-1">Audit Summary</h2>
+        <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Executive Audit Summary</h2>
         <p id="verdictSummary" class="text-sm text-slate-200 leading-relaxed"></p>
+      </div>
+
+      <div>
+        <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2.5">Regulatory Parameter Verification Matrix</h3>
+        <div class="overflow-x-auto border border-slate-800 rounded-xl">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-950 text-slate-400 uppercase">
+              <tr>
+                <th class="px-4 py-2.5">Parameter</th>
+                <th class="px-4 py-2.5">Submitted Value</th>
+                <th class="px-4 py-2.5">AICTE Norm</th>
+                <th class="px-4 py-2.5">Clause Ref</th>
+                <th class="px-4 py-2.5">Status</th>
+              </tr>
+            </thead>
+            <tbody id="matrixBody" class="divide-y divide-slate-800 bg-slate-900/50"></tbody>
+          </table>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
           <h3 class="text-xs font-semibold text-rose-400 uppercase tracking-wider mb-2">Identified Deficiencies</h3>
-          <ul id="defList" class="list-disc list-inside text-sm text-slate-300 space-y-1"></ul>
+          <ul id="defList" class="list-disc list-inside text-sm text-slate-300 space-y-1.5"></ul>
         </div>
         <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4">
           <h3 class="text-xs font-semibold text-emerald-400 uppercase tracking-wider mb-2">Remediation & Recommendations</h3>
-          <ul id="recList" class="list-disc list-inside text-sm text-slate-300 space-y-1"></ul>
+          <ul id="recList" class="list-disc list-inside text-sm text-slate-300 space-y-1.5"></ul>
         </div>
       </div>
 
       <div>
-        <h3 class="text-xs font-semibold text-sky-400 uppercase tracking-wider mb-3">AICTE Handbook Citations (Hybrid RRF Retrieval)</h3>
+        <h3 class="text-xs font-semibold text-sky-400 uppercase tracking-wider mb-3">Grounded AICTE Handbook Citations</h3>
         <div id="citList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+    </div>
+
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-sm font-semibold text-white">Recent Audit Telemetry Log (PostgreSQL)</h2>
+        <button onclick="loadHistory()" class="text-xs text-sky-400 hover:underline">Refresh</button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="pb-2">ID</th>
+              <th class="pb-2">Institution</th>
+              <th class="pb-2">Status</th>
+              <th class="pb-2">Citations</th>
+              <th class="pb-2">Source</th>
+              <th class="pb-2 text-right">Latency</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody" class="divide-y divide-slate-800/60 text-slate-300"></tbody>
+        </table>
       </div>
     </div>
   </div>
 
   <script>
+    let lastAuditPayload = null;
+
+    const PRESETS = {
+      deficient: {
+        name: "Vellore Engineering Academy",
+        type: "Engineering and Technology",
+        loc: "Rural",
+        text: "Establishing a new UG Engineering college with 240 intake, 3500 sqm total built-up area including 500 sqm Administrative Area (ADA), Instructional Area (INA), Amenities Area (AMA) and 25% Access & Circulation Area (ACA), complying with local FSI norms."
+      },
+      compliant: {
+        name: "Chennai Institute of Advanced Computing",
+        type: "Engineering and Technology",
+        loc: "Metro",
+        text: "New UG Engineering institute with 240 annual intake, 4200 sqm total built-up area comprising 800 sqm Administrative Area (ADA >= 750 sqm norm), dedicated Instructional Area (INA), Amenities Area (AMA), 25% Access & Circulation Area (ACA), full FSI compliance certificate, and 1:20 faculty-student ratio."
+      },
+      gatekeeper: {
+        name: "Test College",
+        type: "Engineering and Technology",
+        loc: "Urban",
+        text: "We want to open a college please approve our application soon"
+      }
+    };
+
+    function loadPreset(key) {
+      const p = PRESETS[key];
+      document.getElementById('instName').value = p.name;
+      document.getElementById('instType').value = p.type;
+      document.getElementById('locCat').value = p.loc;
+      document.getElementById('subText').value = p.text;
+    }
+
+    function switchTab(mode) {
+      document.getElementById('auditWorkspace').classList.toggle('hidden', mode === 'search');
+      document.getElementById('panelSearch').classList.toggle('hidden', mode !== 'search');
+      document.getElementById('panelText').classList.toggle('hidden', mode !== 'text');
+      document.getElementById('panelPdf').classList.toggle('hidden', mode !== 'pdf');
+
+      const active = 'px-4 py-2 rounded-lg text-sm font-medium bg-emerald-600 text-white shadow-sm';
+      const inactive = 'px-4 py-2 rounded-lg text-sm font-medium bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800';
+      document.getElementById('tabText').className = mode === 'text' ? active : inactive;
+      document.getElementById('tabPdf').className = mode === 'pdf' ? active : inactive;
+      document.getElementById('tabSearch').className = mode === 'search' ? active : inactive;
+      if (mode === 'search') runHandbookSearch();
+    }
+
     async function loadMetrics() {
       try {
         const res = await fetch('/metrics');
@@ -112,30 +228,40 @@
       } catch (_) {}
     }
 
-    function switchTab(mode) {
-      const isText = mode === 'text';
-      document.getElementById('panelText').classList.toggle('hidden', !isText);
-      document.getElementById('panelPdf').classList.toggle('hidden', isText);
-      document.getElementById('tabText').className = isText
-        ? 'px-4 py-2 rounded-lg text-sm font-medium bg-emerald-600 text-white'
-        : 'px-4 py-2 rounded-lg text-sm font-medium bg-slate-800 text-slate-300 hover:bg-slate-700';
-      document.getElementById('tabPdf').className = !isText
-        ? 'px-4 py-2 rounded-lg text-sm font-medium bg-sky-600 text-white'
-        : 'px-4 py-2 rounded-lg text-sm font-medium bg-slate-800 text-slate-300 hover:bg-slate-700';
+    async function loadHistory() {
+      try {
+        const res = await fetch('/audits/recent?limit=6');
+        const rows = await res.json();
+        document.getElementById('historyBody').innerHTML = rows.map(r => `
+          <tr>
+            <td class="py-2.5 font-mono text-slate-500">#${r.id}</td>
+            <td class="py-2.5 font-medium text-white">${r.institution_name}</td>
+            <td class="py-2.5"><span class="px-2 py-0.5 rounded text-[11px] font-semibold ${
+              r.status === 'COMPLIANT' ? 'bg-emerald-950 text-emerald-400' :
+              r.status === 'DEFICIENT' ? 'bg-rose-950 text-rose-400' : 'bg-amber-950 text-amber-400'
+            }">${r.status}</span></td>
+            <td class="py-2.5 text-slate-400">${r.cited_clauses || '-'}</td>
+            <td class="py-2.5">${r.cache_hit ? '<span class="text-emerald-400">Redis Cache</span>' : '<span class="text-sky-400">RAG + LLM</span>'}</td>
+            <td class="py-2.5 text-right font-mono">${r.latency_ms} ms</td>
+          </tr>
+        `).join('');
+      } catch (_) {}
     }
 
     function renderVerdict(data) {
+      lastAuditPayload = data;
       const v = data.verdict;
       document.getElementById('resultCard').classList.remove('hidden');
 
       const badge = document.getElementById('statusBadge');
       badge.textContent = v.status;
-      badge.className = 'px-3 py-1 rounded-full text-xs font-bold uppercase ' + (
+      badge.className = 'px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ' + (
         v.status === 'COMPLIANT' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' :
         v.status === 'DEFICIENT' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40' :
         'bg-amber-500/20 text-amber-300 border border-amber-500/40'
       );
 
+      document.getElementById('scoreBadge').textContent = `Readiness: ${v.compliance_score ?? 0}/100`;
       document.getElementById('gateBadge').textContent =
         `ML Gatekeeper: ${data.gatekeeper_label} (${Math.round(data.gatekeeper_confidence * 100)}%)`;
 
@@ -150,19 +276,27 @@
         cb.className = 'px-2.5 py-1 rounded-md font-medium bg-purple-950 text-purple-300 border border-purple-800';
       }
 
-      document.getElementById('latBadge').textContent =
-        data.latency_ms ? `${data.latency_ms} ms` : `Confidence: ${Math.round(v.confidence_score * 100)}%`;
+      document.getElementById('latBadge').textContent = data.latency_ms ? `${data.latency_ms} ms` : '';
       document.getElementById('verdictSummary').textContent = v.summary;
 
-      const defList = document.getElementById('defList');
-      defList.innerHTML = (v.deficiencies.length ? v.deficiencies : ['None reported']).map(x => `<li>${x}</li>`).join('');
+      document.getElementById('matrixBody').innerHTML = (v.parameter_matrix || []).map(row => `
+        <tr>
+          <td class="px-4 py-2.5 font-medium text-white">${row.parameter}</td>
+          <td class="px-4 py-2.5 text-slate-300">${row.submitted_value}</td>
+          <td class="px-4 py-2.5 text-slate-300">${row.required_norm}</td>
+          <td class="px-4 py-2.5 text-sky-400 font-mono">${row.clause_ref}</td>
+          <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded font-semibold ${
+            row.status === 'PASS' ? 'bg-emerald-950 text-emerald-400' :
+            row.status === 'FAIL' ? 'bg-rose-950 text-rose-400' : 'bg-amber-950 text-amber-400'
+          }">${row.status}</span></td>
+        </tr>
+      `).join('') || '<tr><td colspan="5" class="px-4 py-3 text-slate-500">No parameter rows generated.</td></tr>';
 
-      const recList = document.getElementById('recList');
-      recList.innerHTML = (v.recommendations.length ? v.recommendations : ['No immediate actions required']).map(x => `<li>${x}</li>`).join('');
+      document.getElementById('defList').innerHTML = (v.deficiencies.length ? v.deficiencies : ['None reported']).map(x => `<li>${x}</li>`).join('');
+      document.getElementById('recList').innerHTML = (v.recommendations.length ? v.recommendations : ['No immediate actions required']).map(x => `<li>${x}</li>`).join('');
 
-      const citList = document.getElementById('citList');
-      citList.innerHTML = (v.citations || []).map(c => `
-        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+      document.getElementById('citList').innerHTML = (v.citations || []).map(c => `
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
           <div class="flex items-center justify-between text-xs text-sky-400 font-semibold mb-1">
             <span>${c.section_hint}</span>
             <span class="bg-sky-950 px-2 py-0.5 rounded">Page ${c.page_number}</span>
@@ -172,12 +306,23 @@
       `).join('') || '<p class="text-xs text-slate-500">No clauses cited.</p>';
 
       loadMetrics();
+      loadHistory();
+    }
+
+    function downloadReport() {
+      if (!lastAuditPayload) return;
+      const blob = new Blob([JSON.stringify(lastAuditPayload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${lastAuditPayload.institution_name.replace(/\s+/g, '_')}_audit.json`;
+      a.click();
     }
 
     async function runTextAudit() {
       const btn = document.getElementById('btnText');
       btn.disabled = true;
-      btn.textContent = 'Auditing...';
+      btn.textContent = 'Running Two-Stage RAG Audit...';
       try {
         const res = await fetch('/audit', {
           method: 'POST',
@@ -189,8 +334,7 @@
             submission_text: document.getElementById('subText').value
           })
         });
-        const data = await res.json();
-        renderVerdict(data);
+        renderVerdict(await res.json());
       } finally {
         btn.disabled = false;
         btn.textContent = 'Run Compliance Audit';
@@ -232,7 +376,28 @@
       }, 1500);
     }
 
+    async function runHandbookSearch() {
+      const q = document.getElementById('searchQuery').value;
+      const box = document.getElementById('searchResults');
+      box.innerHTML = '<p class="text-xs text-slate-400">Running Hybrid RRF + Cross-Encoder Re-Ranking...</p>';
+      const res = await fetch(`/search?q=${encodeURIComponent(q)}&top_k=4`);
+      const data = await res.json();
+      box.innerHTML = (data.results || []).map((r, i) => `
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs mb-1.5">
+            <span class="font-semibold text-sky-400">#${i + 1} • ${r.section_hint} (Page ${r.page_number})</span>
+            <div class="flex gap-2 font-mono text-[11px]">
+              <span class="px-2 py-0.5 rounded bg-slate-900 text-slate-300">RRF: ${r.rrf_score}</span>
+              <span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-400">Cross-Encoder: ${r.rerank_score}</span>
+            </div>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">${r.content}</p>
+        </div>
+      `).join('');
+    }
+
     loadMetrics();
+    loadHistory();
   </script>
 </body>
 </html>

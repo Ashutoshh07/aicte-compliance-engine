@@ -4,7 +4,7 @@ import uuid
 from fastapi import FastAPI, HTTPException, Depends, Query, UploadFile, File, Form
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import text, func, select
+from sqlalchemy import text, func, select, desc
 from arq import create_pool
 from arq.connections import RedisSettings
 from arq.jobs import Job
@@ -15,10 +15,15 @@ from app.db.models import AuditLog
 from app.ml.gatekeeper import classify_submission
 from app.rag.retriever import hybrid_search
 from app.rag.auditor import evaluate_compliance
-from app.api.schemas import AuditRequest, AuditResponse, ComplianceVerdict
+from app.api.schemas import AuditRequest, AuditResponse, ComplianceVerdict, ParameterCheck
 
 app = FastAPI(title=settings.app_name)
 UPLOAD_DIR = "/app/uploads"
+
+
+@app.get("/", include_in_schema=False)
+async def serve_dashboard():
+    return FileResponse("app/static/index.html")
 
 
 @app.get("/health")
@@ -49,7 +54,7 @@ async def health_check():
 @app.get("/search")
 async def search_handbook(
     q: str = Query(..., min_length=3),
-    top_k: int = Query(3, ge=1, le=10),
+    top_k: int = Query(5, ge=1, le=10),
     db: AsyncSession = Depends(get_db),
 ):
     results = await hybrid_search(db, query=q, top_k=top_k)
@@ -65,7 +70,17 @@ async def audit_application(req: AuditRequest, db: AsyncSession = Depends(get_db
         latency_ms = round((time.perf_counter() - t0) * 1000, 2)
         verdict = ComplianceVerdict(
             status="NEEDS_CLARIFICATION",
+            compliance_score=0,
             summary=f"Submission flagged by ML pre-filter as '{gate_label}'. Include specific land area, built-up area, intake, or faculty figures.",
+            parameter_matrix=[
+                ParameterCheck(
+                    parameter="Input Completeness",
+                    submitted_value=gate_label,
+                    required_norm="Quantitative institutional metrics",
+                    status="FAIL",
+                    clause_ref="ML Gatekeeper",
+                )
+            ],
             deficiencies=[f"Pre-audit classifier flagged input as: {gate_label}"],
             recommendations=["Provide concrete institution metrics (land in acres, built-up area in sqm, sanctioned intake, faculty count)."],
             citations=[],
@@ -89,7 +104,7 @@ async def audit_application(req: AuditRequest, db: AsyncSession = Depends(get_db
             verdict=verdict,
         )
 
-    cache_key = make_cache_key("audit:v1", req.model_dump())
+    cache_key = make_cache_key("audit:v2", req.model_dump())
     cached = await get_cached_json(cache_key)
     if cached:
         latency_ms = round((time.perf_counter() - t0) * 1000, 2)
@@ -182,6 +197,23 @@ async def get_job_status(job_id: str):
     return {"job_id": job_id, "queue_status": status.value, "result": result}
 
 
+@app.get("/audits/recent")
+async def get_recent_audits(limit: int = Query(8, ge=1, le=25), db: AsyncSession = Depends(get_db)):
+    rows = (await db.execute(select(AuditLog).order_by(desc(AuditLog.id)).limit(limit))).scalars().all()
+    return [
+        {
+            "id": r.id,
+            "institution_name": r.institution_name,
+            "status": r.status,
+            "cited_clauses": r.cited_clauses,
+            "latency_ms": round(r.latency_ms, 1),
+            "cache_hit": bool(r.cache_hit),
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+        }
+        for r in rows
+    ]
+
+
 @app.get("/metrics")
 async def get_metrics(db: AsyncSession = Depends(get_db)):
     total = (await db.execute(select(func.count(AuditLog.id)))).scalar() or 0
@@ -193,9 +225,3 @@ async def get_metrics(db: AsyncSession = Depends(get_db)):
         "cache_hit_rate": round((hits / total) * 100, 1) if total else 0.0,
         "avg_latency_ms": round(float(avg_lat), 2),
     }
-
-
-@app.get("/", include_in_schema=False)
-async def serve_dashboard():
-    return FileResponse("app/static/index.html")
-
