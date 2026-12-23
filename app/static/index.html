@@ -244,7 +244,7 @@
     .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--o); }
     .field textarea { resize: vertical; line-height: 1.5; }
 
-    /* Monochrome Scenario Switcher (no neon/rainbow buttons) */
+    /* Monochrome Scenario Switcher */
     .preset-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
     .preset-group { display: inline-flex; border: 1px solid var(--g2); background: #070709; }
     .preset-group button {
@@ -314,7 +314,7 @@
     .cit-body { font-size: 13px; color: var(--w2); line-height: 1.55; }
     mark { background: rgba(255, 77, 0, 0.28); color: #fff; padding: 0 3px; border-radius: 2px; }
 
-    /* WebGL Green-Phosphor CRT Mainframe Modal (from sublevel.studio) */
+    /* WebGL Green-Phosphor CRT Mainframe Modal */
     #machine { display: none; position: fixed; inset: 0; z-index: 2000; background: #020805; }
     body.machine #machine { display: block; }
     body.machine #topnav, body.machine .shell { display: none; }
@@ -377,7 +377,6 @@
     <div class="eyebrow">
       <span>AICTE Approval Process Handbook • 2024–2027</span>
       <hr class="rule" />
-      
     </div>
 
     <div class="hero-grid">
@@ -579,7 +578,7 @@
     </section>
   </div>
 
-  <!-- WebGL Green-Phosphor CRT Mainframe View (from sublevel.studio) -->
+  <!-- WebGL Green-Phosphor CRT Mainframe View -->
   <div id="machine" aria-label="Machine-readable CRT terminal">
     <div id="crt-host"></div>
     <button id="machine-close">[esc] exit terminal</button>
@@ -598,6 +597,33 @@
 
     let lastPayload = null;
     let latestTelemetry = { total_audits: 0, cache_hit_rate: 0, avg_latency_ms: 0 };
+
+    /* API Key helper stored only in sessionStorage */
+    function getApiKey(forcePrompt = false) {
+      let key = sessionStorage.getItem('aicte_api_key');
+      if (!key || forcePrompt) {
+        key = window.prompt('Enter X-API-Key to access AICTE Audit API:');
+        if (key) sessionStorage.setItem('aicte_api_key', key.trim());
+      }
+      return key || '';
+    }
+
+    async function authFetch(url, options = {}) {
+      const headers = new Headers(options.headers || {});
+      const key = getApiKey();
+      if (key) headers.set('X-API-Key', key);
+
+      const res = await fetch(url, { ...options, headers });
+      if (res.status === 401) {
+        sessionStorage.removeItem('aicte_api_key');
+        const retryKey = getApiKey(true);
+        if (retryKey) {
+          headers.set('X-API-Key', retryKey);
+          return fetch(url, { ...options, headers });
+        }
+      }
+      return res;
+    }
 
     const PRESETS = {
       deficient: {
@@ -660,7 +686,8 @@
 
     async function loadTelemetry() {
       try {
-        const [mRes, lRes] = await Promise.all([fetch('/metrics'), fetch('/audits/recent?limit=15')]);
+        const [mRes, lRes] = await Promise.all([authFetch('/metrics'), authFetch('/audits/recent?limit=15')]);
+        if (!mRes.ok || !lRes.ok) return;
         const m = await mRes.json();
         const rows = await lRes.json();
         latestTelemetry = m;
@@ -738,7 +765,7 @@
       btn.disabled = true;
       statusLine.textContent = 'Executing ML Gatekeeper → Hybrid RRF → Cross-Encoder → Gemini...';
       try {
-        const res = await fetch('/audit', {
+        const res = await authFetch('/audit', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -748,6 +775,11 @@
             submission_text: document.getElementById('subText').value
           })
         });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          statusLine.textContent = `Error ${res.status}: ${err.detail || 'Request failed'}`;
+          return;
+        }
         const data = await res.json();
         statusLine.textContent = `Completed in ${data.latency_ms} ms (${data.cache_hit ? 'Redis Cache Hit' : 'Live Two-Stage RAG'})`;
         renderVerdict(data);
@@ -770,12 +802,24 @@
       form.append('location_category', document.getElementById('locCat').value);
       form.append('file', input.files[0]);
 
-      const up = await fetch('/applications/upload-pdf', { method: 'POST', body: form });
+      const up = await authFetch('/applications/upload-pdf', { method: 'POST', body: form });
+      if (!up.ok) {
+        const err = await up.json().catch(() => ({}));
+        pollStatus.textContent = `Upload failed (${up.status}): ${err.detail || 'Check API key or file'}`;
+        btn.disabled = false;
+        return;
+      }
       const { job_id } = await up.json();
       pollStatus.textContent = `Job ${job_id.slice(0, 8)} queued — polling worker...`;
 
       const timer = setInterval(async () => {
-        const r = await fetch(`/applications/jobs/${job_id}`);
+        const r = await authFetch(`/applications/jobs/${job_id}`);
+        if (!r.ok) {
+          clearInterval(timer);
+          btn.disabled = false;
+          pollStatus.textContent = `Polling error (${r.status})`;
+          return;
+        }
         const job = await r.json();
         pollStatus.textContent = `Queue status: ${job.queue_status}`;
         if (job.queue_status === 'complete' && job.result) {
@@ -808,7 +852,12 @@
       const list = document.getElementById('clauseList');
       list.innerHTML = '<div class="framed" style="padding:18px;font-family:var(--mono);font-size:12px;color:var(--g1)">Executing Stage 1 (Hybrid RRF) + Stage 2 (Cross-Encoder Re-Ranking)...</div>';
 
-      const res = await fetch(`/search?q=${encodeURIComponent(q)}&top_k=8`);
+      const res = await authFetch(`/search?q=${encodeURIComponent(q)}&top_k=8`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        list.innerHTML = `<div class="framed" style="padding:20px;color:var(--err)">Error ${res.status}: ${err.detail || 'Unauthorized'}</div>`;
+        return;
+      }
       const data = await res.json();
       let items = data.results || [];
       if (pf === 'infra') items = items.filter(r => r.page_number >= 95 && r.page_number <= 125);
@@ -842,7 +891,7 @@
       `).join('');
     }
 
-    /* WebGL Green-Phosphor CRT Mainframe Shader (adapted from sublevel.studio) */
+    /* WebGL Green-Phosphor CRT Mainframe Shader */
     const CRT_VERT = "attribute vec2 aPos;void main(){gl_Position=vec4(aPos,0.0,1.0);}";
     const CRT_FRAG = `precision highp float;
     uniform sampler2D uTex; uniform vec2 uRes; uniform float uTime;
@@ -959,4 +1008,3 @@
   </script>
 </body>
 </html>
-

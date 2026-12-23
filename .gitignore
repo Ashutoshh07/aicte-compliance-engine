@@ -1,6 +1,9 @@
 ﻿.env
+uploads/
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
 .venv/
-data/*.pdf
+venv/
 pgdata/
+data/*.pdf

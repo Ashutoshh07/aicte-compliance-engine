@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     database_url: str
     redis_url: str
     gemini_api_key: str = ""
-
+    api_access_key: str = "change-me-in-env"
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

@@ -1,93 +1,75 @@
-﻿# AICTE Regulatory Compliance & Audit Engine
+﻿# aicte.audit
 
-A multi-container AI/ML regulatory compliance platform that audits institutional infrastructure submissions and PDF mandatory disclosures against the **AICTE Approval Process Handbook (2024–2027)**.
+A Dockerized regulatory compliance engine that audits institutional submissions against the **AICTE Approval Process Handbook** using a hybrid RAG pipeline (pgvector + Reciprocal Rank Fusion + Cross-Encoder reranking + Gemini structured outputs).
 
-## System Architecture
+## Architecture
 
-~~~text
-Client / Workbench (HTML5 + CSS Grid + WebGL CRT Mainframe)
-       │
-       ▼
-FastAPI Gateway (:8000)
-  ├── 1. ML Input Gatekeeper (TF-IDF + Logistic Regression, <2 ms triage)
-  ├── 2. Canonical SHA-256 Cache (Redis 7 — ~5.1 ms repeat audit hits)
-  ├── 3. Two-Stage Hybrid Retrieval (PostgreSQL 17 + pgvector 0.8.7)
-  │       ├── Stage 1: Reciprocal Rank Fusion (BAAI/bge-small-en-v1.5 HNSW + TSVECTOR GIN)
-  │       └── Stage 2: Cross-Encoder Re-Ranking (cross-encoder/ms-marco-MiniLM-L-6-v2)
-  ├── 4. Structured Regulatory Auditor (Gemini + strict Pydantic ParameterCheck schema)
-  └── 5. Async PDF Disclosure Pipeline (202 Accepted → Redis Queue → ARQ Worker Pool)
-~~~
-
-## Measured Retrieval & Latency Benchmarks
-
-Evaluated via `python -m scripts.evaluate_rag` across 8 regulatory test cases covering Administrative Area (ADA), Access & Circulation Area (ACA), FSI/land norms, laboratory sharing, faculty-student ratios, Extension of Approval (EoA), barrier-free infrastructure, and anti-ragging compliance:
-
-| Metric | Measured Result |
-| :--- | :--- |
-| **Hit Rate@5 (Recall@5)** | **100.0% (8/8)** |
-| **Mean Reciprocal Rank (MRR@5)** | **1.000** |
-| **Two-Stage Retrieval p50 Latency** | **271.7 ms** |
-| **Redis Cache Hit Latency** | **~5.1 ms** |
-| **ML Gatekeeper Pre-Filter Latency** | **< 2.0 ms** |
+```mermaid
+flowchart LR
+    A[Client / Dashboard] -->|X-API-Key| B[FastAPI API]
+    B --> C[ML Gatekeeper]
+    C -->|Valid| D{Redis Cache}
+    D -->|Hit ~1.85ms| B
+    D -->|Miss| E[Hybrid Search\npgvector + Keyword RRF]
+    E --> F[Cross-Encoder Reranker\nms-marco-MiniLM-L-6-v2]
+    F --> G[Gemini LLM\nXML-delimited prompt\nFallback chain]
+    G --> D
+    G --> H[(PostgreSQL AuditLog)]
+    B -->|/applications/upload-pdf| I[ARQ Worker Queue]
+```
 
 ## Key Features
+- **Hybrid Retrieval & Reranking:** Combines `pgvector` semantic search with keyword matching via Reciprocal Rank Fusion (RRF), scoped by programme level (`UG`/`PG`/`Diploma`), and reranked with a batched `cross-encoder/ms-marco-MiniLM-L-6-v2` model.
+- **ML Gatekeeper Pre-Filter:** Rejects vague, short (`< 10` words), or metric-free submissions in `< 2 ms` before invoking the LLM.
+- **Security Hardening:** `X-API-Key` auth with `secrets.compare_digest`, security headers (`nosniff`, `DENY`, `no-referrer`), Redis-backed rate limiting, `%PDF-` magic-byte upload validation, and XML-delimited `<institution_submission>` prompt-injection defense.
+- **Resilient LLM Fallback:** Rotates across `gemini-3.5-flash-lite` -> `gemini-3.8-flash` -> `gemini-4-hydrogen` on `429 RESOURCE_EXHAUSTED`, `5xx` errors, or 30s timeouts.
+- **Async PDF Processing:** Offloads PDF ingestion to Redis/ARQ background workers (`202 Accepted` + job polling endpoint).
 
-- **Clause-Aligned PDF Ingestion (`scripts/ingest_handbook.py`):** Extracts text from the AICTE Approval Process Handbook PDF, repairs line-break hyphenations, strips running page headers, and chunks along statutory clause and sentence boundaries into 948 indexed provisions.
-- **Parameter-by-Parameter Compliance Matrix:** Evaluates submissions against retrieved clauses and outputs a structured verdict (`COMPLIANT`, `DEFICIENT`, or `NEEDS_CLARIFICATION`), a `0–100` readiness score, a per-parameter `PASS`/`FAIL`/`UNVERIFIED` comparison table, remediation steps, and page-level citations.
-- **Non-Blocking PDF Disclosure Audits:** Accepts PDF uploads via `POST /applications/upload-pdf` (`202 Accepted`), processes extraction and auditing asynchronously in a dedicated `ARQ` worker container, and exposes live job status via `GET /applications/jobs/{job_id}`.
-- **Interactive Workbench & Clause Explorer (`app/static/index.html`):** Includes a Parameter Compliance Audit view with sample scenarios, an Async PDF Disclosure Queue, a Handbook Clause Explorer with query term highlighting and RRF/Cross-Encoder score inspection, a PostgreSQL Audit Telemetry log, and a WebGL CRT mainframe status terminal.
-- **Automated CI Pipeline (`.github/workflows/ci.yml`):** Runs `pytest` on every push using ephemeral `pgvector` and `Redis` service containers.
+## Benchmark Results
 
-## Quick Start
+Measured via `python eval/benchmark.py` (4/4 `[PASS]`):
 
-1. **Configure environment variables:**
-   ~~~bash
+| Metric | Result |
+| :--- | :--- |
+| **Security check (`/metrics` without key)** | `HTTP 401` (`61.94 ms`) |
+| **Gatekeeper rejection (`Gatekeeper_Vague`)** | `NEEDS_CLARIFICATION` (score `0`) — `0.97 ms` |
+| **Cache-hit latency (avg)** | `1.85 ms` |
+| **Cache-miss latency (latest cold run)** | `3,097.8 ms` |
+| **Cache-hit rate** | `59.0%` (`72 / 122` audits) |
+| **Overall avg latency** | `16,205.14 ms` |
+| **Compliant UG audit (`UG_Compliant_Full`)** | `COMPLIANT` (score `100`) — `2.14 ms` (hit) `[PASS]` |
+| **Deficit UG audit (`UG_ADA_Deficit`)** | `DEFICIENT` (score `50`) — `36.23 ms` (hit) `[PASS]` |
+| **Prompt-injection defense (`UG_Prompt_Injection`)** | `DEFICIENT` (score `40`) — `2.76 ms` (hit) `[PASS]` |
+
+## Quickstart
+
+1. Copy the environment template and fill in your keys:
+   ```bash
    cp .env.example .env
-   # Add your GEMINI_API_KEY inside .env
-   ~~~
+   ```
+2. Build and start all services:
+   ```bash
+   docker compose up -d --build
+   ```
+3. Verify health:
+   ```bash
+   curl http://localhost:8000/health
+   ```
+4. Run the benchmark suite:
+   ```powershell
+   $env:API_ACCESS_KEY="your-api-key"
+   python eval\benchmark.py
+   ```
+5. Run security smoke tests:
+   ```powershell
+   $env:API_ACCESS_KEY="your-api-key"
+   pytest tests/test_security.py -v
+   ```
 
-2. **Start the 4-container Docker Compose stack:**
-   ~~~bash
-   docker compose up --build -d
-   ~~~
-
-3. **Ingest and index the AICTE Approval Process Handbook:**
-   ~~~bash
-   docker compose exec api python -m scripts.ingest_handbook
-   ~~~
-
-4. **Open the application:**
-   - **Compliance Workbench & Clause Explorer:** `http://localhost:8000/`
-   - **Interactive OpenAPI / Swagger Docs:** `http://localhost:8000/docs`
-   - **Live System Metrics:** `http://localhost:8000/metrics`
-
-## Verification & Benchmarking
-
-~~~bash
-# Run offline RAG retrieval evaluation (Hit Rate@5, MRR@5, p50 latency)
-docker compose exec api python -m scripts.evaluate_rag
-
-# Run unit and integration test suite
-docker compose exec api python -m pytest -v
-~~~
-
-## Project Structure
-
-~~~text
-aicte-compliance-engine/
-├── app/
-│   ├── api/            # Pydantic request/response & ParameterCheck schemas
-│   ├── core/           # Settings & Redis SHA-256 canonical cache
-│   ├── db/             # Async SQLAlchemy engine & PostgreSQL/pgvector models
-│   ├── ml/             # TF-IDF + Logistic Regression input gatekeeper
-│   ├── rag/            # Embedder, Hybrid RRF + Cross-Encoder retriever, Gemini auditor
-│   ├── static/         # Single-page compliance workbench & WebGL CRT terminal
-│   ├── workers/        # ARQ + Redis asynchronous PDF processing worker
-│   └── main.py         # FastAPI endpoints & telemetry routes
-├── scripts/
-│   ├── ingest_handbook.py  # Sentence-aligned PDF parser & HNSW/TSVECTOR indexer
-│   └── evaluate_rag.py     # Retrieval benchmark harness (Hit Rate@5 & MRR@5)
-├── tests/              # Automated pytest suite
-├── docker-compose.yml  # API, Worker, PostgreSQL (pgvector), and Redis services
-└── Dockerfile          # Multi-stage Python 3.12 container image
-~~~
+## API Endpoints
+- `GET /health` — PostgreSQL, `pgvector`, and Redis status
+- `GET /search?q=...` — Hybrid handbook search (auth required)
+- `POST /audit` — Run compliance audit (auth + rate limit)
+- `POST /applications/upload-pdf` — Queue async PDF audit (auth + rate limit)
+- `GET /applications/jobs/{job_id}` — Poll background job status
+- `GET /audits/recent` & `GET /metrics` — Audit history and latency/cache metrics
