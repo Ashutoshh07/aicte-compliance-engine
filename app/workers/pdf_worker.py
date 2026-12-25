@@ -17,8 +17,8 @@ async def process_application_pdf(
     institution_type: str,
     location_category: str,
 ) -> dict:
-    doc = fitz.open(file_path)
-    extracted_pages = [page.get_text("text") for page in doc[:10]]
+    with fitz.open(file_path) as doc:
+        extracted_pages = [page.get_text("text") for page in doc[:10]]
     full_text = "\n".join(extracted_pages).strip()[:6000]
 
     if len(full_text) < 30:
@@ -35,18 +35,26 @@ async def process_application_pdf(
         location_category=location_category,
         submission_text=full_text,
     )
-    chunks = await hybrid_search(ctx["db"], query=f"{institution_type} {location_category} {full_text[:1000]}", top_k=5)
-    verdict = evaluate_compliance(req, chunks)
 
-    ctx["db"].add(AuditLog(
-        institution_name=institution_name,
-        query_summary=f"[PDF JOB {job_id}] {full_text[:250]}",
-        status=verdict.status,
-        cited_clauses=", ".join(f"p.{c.page_number}" for c in verdict.citations),
-        latency_ms=0.0,
-        cache_hit=0,
-    ))
-    await ctx["db"].commit()
+    async with AsyncSessionLocal() as db:
+        chunks = await hybrid_search(
+            db,
+            query=f"{institution_type} {location_category} {full_text[:1000]}",
+            top_k=5,
+        )
+        verdict = evaluate_compliance(req, chunks)
+
+        db.add(
+            AuditLog(
+                institution_name=institution_name,
+                query_summary=f"[PDF JOB {job_id}] {full_text[:250]}",
+                status=verdict.status,
+                cited_clauses=", ".join(f"p.{c.page_number}" for c in verdict.citations),
+                latency_ms=0.0,
+                cache_hit=0,
+            )
+        )
+        await db.commit()
 
     return {
         "job_id": job_id,
@@ -57,16 +65,6 @@ async def process_application_pdf(
     }
 
 
-async def startup(ctx: dict):
-    ctx["db"] = AsyncSessionLocal()
-
-
-async def shutdown(ctx: dict):
-    await ctx["db"].close()
-
-
 class WorkerSettings:
     functions = [process_application_pdf]
-    on_startup = startup
-    on_shutdown = shutdown
-    redis_settings = RedisSettings.from_url(settings.redis_url)
+    redis_settings = RedisSettings.from_dsn(settings.redis_url)

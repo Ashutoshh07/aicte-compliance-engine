@@ -234,7 +234,7 @@ async def upload_application_pdf(
     with open(saved_path, "wb") as f:
         f.write(content)
 
-    arq_pool = await create_pool(RedisSettings.from_url(settings.redis_url))
+    arq_pool = await create_pool(RedisSettings.from_dsn(settings.redis_url))
     await arq_pool.enqueue_job(
         "process_application_pdf",
         job_id,
@@ -251,7 +251,7 @@ async def upload_application_pdf(
 
 @app.get("/applications/jobs/{job_id}", dependencies=[Depends(verify_api_key)])
 async def get_job_status(job_id: str):
-    arq_pool = await create_pool(RedisSettings.from_url(settings.redis_url))
+    arq_pool = await create_pool(RedisSettings.from_dsn(settings.redis_url))
     job = Job(job_id, redis=arq_pool)
     status = await job.status()
     result = await job.result(timeout=0.1) if status.value == "complete" else None
